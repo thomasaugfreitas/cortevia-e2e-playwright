@@ -118,7 +118,6 @@ describe('tenant and environment isolation', () => {
 
   test(
     'DEF-01: paid production order is ignored when a sandbox order for the same subscription exists',
-    { todo: 'Known defect: the order query reads a single row and does not filter by environment' },
     async t => {
       const db = createDb(t);
       addOrder(db, { id: 'order-sandbox', environment: 'sandbox' });
