@@ -51,7 +51,7 @@ Date-dependent rules run against a fixed clock (`page.clock.install`) and the `A
 
 The suite was checked with mutation testing: removing the invoice period filter or the barbershop filter from the query makes at least one test fail.
 
-One case is tracked as a known defect (`DEF-01`, marked `todo` so it is reported without blocking the pipeline): when a subscription has both a Sandbox and a production order, the query reads a single row without filtering by environment, so a paid production invoice can be ignored.
+`DEF-01` was found by these checks: when a subscription had both a Sandbox and a production order, the query read a single row without filtering by environment, so a paid production invoice could be ignored. The test first failed in CI and blocked the merge, then passed after the fix. See the [defect report](docs/defects/DEF-01.md) and [PR #2](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/pull/2).
 
 ```sh
 npm run test:data
