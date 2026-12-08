@@ -11,9 +11,14 @@ export async function paidCoverage(db, subscription, date, {
     return false;
   }
 
-  const order = db.prepare(
-    'SELECT id, environment FROM payment_orders WHERE subscription_id = ? AND shop_id = ?',
-  ).get(subscription.id, subscription.shop_id);
+  // DEF-01: a subscription can have one order per environment. Prefer the
+  // order from the requested environment instead of reading any single row.
+  const order = db.prepare(`
+    SELECT id, environment FROM payment_orders
+    WHERE subscription_id = ? AND shop_id = ?
+    ORDER BY CASE WHEN environment = ? THEN 0 ELSE 1 END
+    LIMIT 1
+  `).get(subscription.id, subscription.shop_id, environment);
   if (!order) {
     return environment !== 'production' && !requireInvoice && subscription.status !== 'canceled';
   }
