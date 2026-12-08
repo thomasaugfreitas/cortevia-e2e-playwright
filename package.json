@@ -1,0 +1,17 @@
+{
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  },
+  "name": "cortevia-e2e-playwright",
+  "version": "1.0.0",
+  "description": "End-to-end Playwright tests for Cortevia, a subscription and booking SaaS for barbershops",
+  "scripts": {
+    "test": "playwright test",
+    "start": "node server.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "private": true
+}
