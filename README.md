@@ -1,0 +1,66 @@
+# Cortevia E2E tests with Playwright
+
+[![Playwright Tests](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/actions/workflows/playwright.yml/badge.svg)](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/actions/workflows/playwright.yml)
+
+End-to-end regression suite for **Cortevia**, a B2B SaaS that lets barbershops sell monthly plans and take bookings. Barbershops are Cortevia's customers; their clients subscribe to a plan and book appointments.
+
+This repository contains the demo front end (a fictional tenant, *Barbearia Modelo*) and the Playwright suite I use to protect its booking and billing rules. Payments are simulated and no real data is used.
+
+## What is under test
+
+| Area | Business rule | Why it matters |
+|---|---|---|
+| Plan coverage | Basic plans cover Monday to Wednesday; other days are charged as walk-in. Premium plans cover every opening day with no monthly cap. | A wrong rule either gives away service or overcharges the client. |
+| Payment state | A subscription only unlocks benefits after the payment is approved. Pending and declined payments keep it locked. | Benefits released without payment are direct revenue loss. |
+| Two billing flows | The client's subscription (client to barbershop) and the barbershop's fee (barbershop to Cortevia) are independent. | Mixing them charges the wrong party. |
+| Scheduling | 30-minute slots, service duration respected near closing time, a booked slot disappears for that barber only, "no preference" picks a free barber. | Double booking is the most visible failure for the barbershop. |
+| Lifecycle | Book, reload (persistence), reschedule, cancel, cancel renewal; legacy subscriptions are archived without losing bookings. | Data loss after a catalogue change breaks trust. |
+| Mobile | Main flows run with touch on 360 to 430 px widths with no horizontal scroll. | Most clients book from their phone. |
+
+## Test design
+
+Cases were derived from the business rules above using CTFL techniques:
+
+- **Equivalence partitioning** on weekdays per plan (covered vs. walk-in days), parametrized for each plan in `catalog.spec.ts`.
+- **Boundary value analysis** on the last bookable slot: the last start time is 30 minutes before closing for a 30-minute service and 1 hour before closing for a 1-hour service, including the shorter Saturday schedule.
+- **State transition** for payment: pending, declined, approved, checking that benefits are locked or unlocked at each state.
+- **Use-case / end-to-end scenarios** for the full client journey and the barber view of the same booking.
+
+Date-dependent rules run against a fixed clock (`page.clock.install`) and the `America/Sao_Paulo` timezone, so results do not depend on the day the pipeline runs.
+
+## Suite
+
+| Spec | Tests | Focus |
+|---|---|---|
+| `tests/app.spec.ts` | 4 | Slots and durations, mobile touch journey, full lifecycle with persistence, slot blocking per barber and responsive layout |
+| `tests/billing.spec.ts` | 3 | Payment state transitions, platform fee vs. client subscription, launch-readiness page on mobile |
+| `tests/catalog.spec.ts` | 6 | Plan coverage by weekday (4 parametrized cases), catalogue presentation, legacy subscription migration |
+
+13 tests, about 10 s locally with parallel workers.
+
+## Running locally
+
+Requires Node.js 24.
+
+```sh
+npm ci
+npx playwright install chromium   # on Windows the config uses the installed Chrome instead
+npm test
+npx playwright show-report
+```
+
+`npm test` starts the static server (`server.cjs`) automatically through Playwright's `webServer` option. To browse the demo manually, run `npm start` and open http://127.0.0.1:3000.
+
+## CI
+
+`.github/workflows/playwright.yml` runs on every push and pull request to `main`: clean install with `npm ci`, Chromium only, two retries on CI with traces captured on the first retry, and the HTML report uploaded as an artifact for 14 days.
+
+## Scope and limitations
+
+- Front-end demo with state in `localStorage`; the production backend, identity and payment provider are out of scope for this repository.
+- Payment outcomes are simulated in the UI. Provider integration is tested separately in the product codebase.
+- Chromium only. Cross-browser runs are a candidate next step.
+
+## License
+
+[MIT](LICENSE)
