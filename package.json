@@ -7,7 +7,8 @@
   "description": "End-to-end Playwright tests for Cortevia, a subscription and booking SaaS for barbershops",
   "scripts": {
     "test": "playwright test",
-    "start": "node server.cjs"
+    "start": "node server.cjs",
+    "test:data": "node --test data-checks/**/*.test.mjs"
   },
   "keywords": [],
   "author": "",

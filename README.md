@@ -38,6 +38,25 @@ Date-dependent rules run against a fixed clock (`page.clock.install`) and the `A
 
 13 tests, about 10 s locally with parallel workers.
 
+## Data checks
+
+`data-checks/` holds database-level tests for the rule that decides whether a subscription is covered on a given date, using `node:test` and an in-memory SQLite database (no extra dependencies).
+
+| Technique | Applied to |
+|---|---|
+| Equivalence partitioning | Invoice state (paid, pending, refunded, failed) and subscription status (eligible vs. not eligible) |
+| Boundary value analysis | First and last day of the invoice period, day after `paid_through`, day before the period starts |
+| Decision table | Subscriptions without a payment order: environment x invoice requirement x status |
+| Isolation checks | Orders from another barbershop and Sandbox payments must never grant production coverage |
+
+The suite was checked with mutation testing: removing the invoice period filter or the barbershop filter from the query makes at least one test fail.
+
+One case is tracked as a known defect (`DEF-01`, marked `todo` so it is reported without blocking the pipeline): when a subscription has both a Sandbox and a production order, the query reads a single row without filtering by environment, so a paid production invoice can be ignored.
+
+```sh
+npm run test:data
+```
+
 ## Running locally
 
 Requires Node.js 24.
@@ -53,7 +72,7 @@ npx playwright show-report
 
 ## CI
 
-`.github/workflows/playwright.yml` runs on every push and pull request to `main`: clean install with `npm ci`, Chromium only, two retries on CI with traces captured on the first retry, and the HTML report uploaded as an artifact for 14 days.
+`.github/workflows/playwright.yml` runs on every push and pull request to `main`: clean install with `npm ci`, the data checks, then the Playwright suite on Chromium only, two retries on CI with traces captured on the first retry, and the HTML report uploaded as an artifact for 14 days.
 
 ## Scope and limitations
 
