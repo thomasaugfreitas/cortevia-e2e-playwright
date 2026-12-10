@@ -47,15 +47,15 @@ for (const plan of ['cut-premium', 'combo-premium']) {
   });
 }
 
-test('catálogo com preços novos, logo da barbearia e cor somente no plano mais caro', async ({ page }) => {
+test('catálogo com preços novos, logo da barbearia e cor somente no plano mais caro', async ({ page, plansPage }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#planos');
+  await plansPage.open();
   for (const [plan, price] of [['cut','80,00'],['cut-premium','100,00'],['combo','130,00'],['combo-premium','160,00']]) {
-    await expect(page.locator(`[data-plan-card="${plan}"] .price`)).toContainText(price);
+    await expect(plansPage.priceOf(plan)).toContainText(price);
   }
-  await expect(page.locator('.featured')).toHaveCount(1);
-  await expect(page.locator('.featured')).toHaveAttribute('data-plan-card', 'combo-premium');
-  await expect(page.locator('.featured')).toContainText('MAIS ESCOLHIDO');
+  await expect(plansPage.featuredCard).toHaveCount(1);
+  await expect(plansPage.featuredCard).toHaveAttribute('data-plan-card', 'combo-premium');
+  await expect(plansPage.featuredCard).toContainText('MAIS ESCOLHIDO');
   await expect(page.locator('#app')).not.toContainText('10%');
   await expect(page.locator('#app')).not.toContainText('vagas são limitadas');
   const colorful = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => {
@@ -69,7 +69,7 @@ test('catálogo com preços novos, logo da barbearia e cor somente no plano mais
     });
   }).map(el => el.className));
   expect(colorful).toEqual([]);
-  await page.locator('.featured').screenshot({ path: 'artifacts/cortevia-plano-premium.png' });
+  await plansPage.featuredCard.screenshot({ path: 'artifacts/cortevia-plano-premium.png' });
   await page.screenshot({ path: 'artifacts/cortevia-planos-novos-mobile.png', fullPage: true });
   await page.goto('/');
   await expect(page.locator('.logo-hero')).toHaveJSProperty('complete', true);
