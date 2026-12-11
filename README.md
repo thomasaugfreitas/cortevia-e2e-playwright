@@ -18,6 +18,7 @@ This repository contains the demo front end (a fictional tenant, *Barbearia Mode
 | Scheduling | 30-minute slots, service duration respected near closing time, a booked slot disappears for that barber only, "no preference" picks a free barber. | Double booking is the most visible failure for the barbershop. |
 | Lifecycle | Book, reload (persistence), reschedule, cancel, cancel renewal; legacy subscriptions are archived without losing bookings. | Data loss after a catalogue change breaks trust. |
 | Mobile | Main flows run with touch on 360 to 430 px widths with no horizontal scroll. | Most clients book from their phone. |
+| Resilience | Corrupted saved data, a slow network and a full browser storage must not break booking or fail silently. | Silent failures lose bookings without anyone noticing. |
 
 ## Test design
 
@@ -27,6 +28,7 @@ Cases were derived from the business rules above using CTFL techniques:
 - **Boundary value analysis** on the last bookable slot: the last start time is 30 minutes before closing for a 30-minute service and 1 hour before closing for a 1-hour service, including the shorter Saturday schedule.
 - **State transition** for payment: pending, declined, approved, checking that benefits are locked or unlocked at each state.
 - **Use-case / end-to-end scenarios** for the full client journey and the barber view of the same booking.
+- **Fault injection** for resilience: corrupted `localStorage`, a 3 s delay on `app.js` with `page.route`, and a storage that throws `QuotaExceededError`.
 
 Date-dependent rules run against a fixed clock (`page.clock.install`) and the `America/Sao_Paulo` timezone, so results do not depend on the day the pipeline runs.
 
@@ -37,9 +39,10 @@ Date-dependent rules run against a fixed clock (`page.clock.install`) and the `A
 | `tests/app.spec.ts` | 4 | Slots and durations, mobile touch journey, full lifecycle with persistence, slot blocking per barber and responsive layout |
 | `tests/billing.spec.ts` | 3 | Payment state transitions, platform fee vs. client subscription, launch-readiness page on mobile |
 | `tests/catalog.spec.ts` | 6 | Plan coverage by weekday (4 parametrized cases), catalogue presentation, legacy subscription migration |
+| `tests/resilience.spec.ts` | 3 | Corrupted saved data, slow network, full storage (found [DEF-02](docs/defects/DEF-02.md)) |
 | `tests/api.spec.ts` | 11 | Demo booking API: status codes, response contract, create-then-fetch chaining, weekday partitions and time boundaries, negative cases (400, 404) |
 
-24 tests, about 20 s locally with parallel workers.
+27 tests, about 20 s locally with parallel workers.
 
 ## Framework structure
 
@@ -73,6 +76,23 @@ The suite was checked with mutation testing: removing the invoice period filter 
 npm run test:data
 ```
 
+## Load test
+
+`load-tests/booking-api.js` is a [k6](https://grafana.com/docs/k6/latest/) load test for the demo API: it ramps up to 10 virtual users for 35 s, listing plans and creating bookings.
+
+| Threshold | Limit | Why |
+|---|---|---|
+| `http_req_failed` | < 1% | errors under load |
+| `http_req_duration` | p95 < 200 ms | percentiles show slow users that an average hides |
+| `checks` | > 99% | responses must stay correct, not only fast |
+
+A crossed threshold makes k6 exit with code 99, so CI fails the job. This was checked with a negative control (an impossible p95 limit). The demo server runs in memory, so the numbers validate the method, not production capacity.
+
+```sh
+npm start                          # in one terminal
+k6 run load-tests/booking-api.js   # in another
+```
+
 ## Running locally
 
 Requires Node.js 24.
@@ -96,6 +116,7 @@ npx playwright show-report
 - Traces are kept for every failed test (`retain-on-failure`) and the HTML report is uploaded as an artifact for 14 days.
 - On `main` and nightly runs, the `publish-report` job deploys the HTML report to [GitHub Pages](https://thomasaugfreitas.github.io/cortevia-e2e-playwright/), also when tests fail. Pull requests only run tests.
 - The runner image is pinned (`ubuntu-24.04`) so browser dependencies install the same way on every run.
+- A separate `load-test` job starts the demo server and runs the k6 load test (pinned k6 version) in parallel with the Playwright suite.
 
 ## Scope and limitations
 
