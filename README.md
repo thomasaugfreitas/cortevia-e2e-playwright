@@ -2,6 +2,8 @@
 
 [![Playwright Tests](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/actions/workflows/playwright.yml/badge.svg)](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/actions/workflows/playwright.yml)
 
+**Latest test report:** https://thomasaugfreitas.github.io/cortevia-e2e-playwright/
+
 End-to-end regression suite for **Cortevia**, a B2B SaaS that lets barbershops sell monthly plans and take bookings. Barbershops are Cortevia's customers; their clients subscribe to a plan and book appointments.
 
 This repository contains the demo front end (a fictional tenant, *Barbearia Modelo*) and the Playwright suite I use to protect its booking and billing rules. Payments are simulated and no real data is used.
@@ -35,8 +37,22 @@ Date-dependent rules run against a fixed clock (`page.clock.install`) and the `A
 | `tests/app.spec.ts` | 4 | Slots and durations, mobile touch journey, full lifecycle with persistence, slot blocking per barber and responsive layout |
 | `tests/billing.spec.ts` | 3 | Payment state transitions, platform fee vs. client subscription, launch-readiness page on mobile |
 | `tests/catalog.spec.ts` | 6 | Plan coverage by weekday (4 parametrized cases), catalogue presentation, legacy subscription migration |
+| `tests/api.spec.ts` | 11 | Demo booking API: status codes, response contract, create-then-fetch chaining, weekday partitions and time boundaries, negative cases (400, 404) |
 
-13 tests, about 10 s locally with parallel workers.
+24 tests, about 20 s locally with parallel workers.
+
+## Framework structure
+
+```
+pages/            Page Objects: locators and user actions, no assertions
+  plans-page.ts     plans catalogue and subscription flow
+  booking-page.ts   booking form (day, time, barber, service)
+fixtures/test.ts  extends Playwright's test with plansPage and bookingPage fixtures
+tests/            specs: assertions stay in the test, not in the Page Object
+server.cjs        static server for the demo plus an in-memory demo API (/api/*)
+```
+
+Specs import `test` and `expect` from `fixtures/test.ts`, so each test receives ready Page Objects instead of building them. Mobile and billing flows keep explicit `tap()` calls on purpose: they check touch interaction, not only layout.
 
 ## Data checks
 
@@ -72,11 +88,18 @@ npx playwright show-report
 
 ## CI
 
-`.github/workflows/playwright.yml` runs on every push and pull request to `main`: clean install with `npm ci`, the data checks, then the Playwright suite on Chromium only, two retries on CI with traces captured on the first retry, and the HTML report uploaded as an artifact for 14 days.
+`.github/workflows/playwright.yml` runs on every pull request and push to `main`, on a nightly schedule (Monday to Friday, 06:00 BRT) and on demand (`workflow_dispatch`).
+
+- Clean install with `npm ci`, the data checks, then the Playwright suite on Chromium.
+- The `test` job is a required check on `main` (branch ruleset), so a red suite blocks the merge.
+- Two retries on CI, but `failOnFlakyTests` fails the run if a test only passes on retry, so flaky tests are visible instead of hidden.
+- Traces are kept for every failed test (`retain-on-failure`) and the HTML report is uploaded as an artifact for 14 days.
+- On `main` and nightly runs, the `publish-report` job deploys the HTML report to [GitHub Pages](https://thomasaugfreitas.github.io/cortevia-e2e-playwright/), also when tests fail. Pull requests only run tests.
+- The runner image is pinned (`ubuntu-24.04`) so browser dependencies install the same way on every run.
 
 ## Scope and limitations
 
-- Front-end demo with state in `localStorage`; the production backend, identity and payment provider are out of scope for this repository.
+- Front-end demo with state in `localStorage` and an in-memory demo API; the production backend, identity and payment provider are out of scope for this repository.
 - Payment outcomes are simulated in the UI. Provider integration is tested separately in the product codebase.
 - Chromium only. Cross-browser runs are a candidate next step.
 
