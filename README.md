@@ -1,6 +1,6 @@
 # Cortevia E2E tests with Playwright
 
-[![Playwright Tests](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/actions/workflows/playwright.yml/badge.svg)](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/actions/workflows/playwright.yml)
+[![Playwright Tests](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/actions/workflows/playwright.yml/badge.svg?branch=main)](https://github.com/thomasaugfreitas/cortevia-e2e-playwright/actions/workflows/playwright.yml)
 
 **Latest test report:** https://thomasaugfreitas.github.io/cortevia-e2e-playwright/
 
